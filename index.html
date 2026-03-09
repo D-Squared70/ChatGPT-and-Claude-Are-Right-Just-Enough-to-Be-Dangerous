@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Output Review Zones</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200;12..96,400;12..96,600;12..96,800&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Fira+Code:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #08080B;
+  --surface: #111116;
+  --surface-2: #1A1A21;
+  --text: #E8E2D6;
+  --text-muted: #8A8690;
+  --accent: #C8873E;
+  --accent-dim: rgba(200, 135, 62, 0.15);
+  --red: #C45D3E;
+  --red-dim: rgba(196, 93, 62, 0.15);
+  --green: #6B9E5B;
+  --green-dim: rgba(107, 158, 91, 0.15);
+  --blue: #5B7E9E;
+  --blue-dim: rgba(91, 126, 158, 0.15);
+  --yellow: #BBA44A;
+  --yellow-dim: rgba(187, 164, 74, 0.15);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Crimson Pro', Georgia, serif;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  cursor: default;
+}
+
+#chapter-nav {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 0 16px 20px;
+}
+
+.chapter-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 0;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.chapter-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  flex-shrink: 0;
+  opacity: 0.4;
+}
+
+.chapter-label {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+.chapter-item:hover .chapter-label { opacity: 0.7; transform: translateX(0); }
+.chapter-item.active .chapter-dot { background: var(--accent); opacity: 1; box-shadow: 0 0 8px rgba(200,135,62,0.5); width: 7px; height: 7px; }
+.chapter-item.active .chapter-label { opacity: 1; color: var(--accent); transform: translateX(0); font-weight: 600; }
+.chapter-item.visited .chapter-dot { opacity: 0.7; background: var(--text-muted); }
+.chapter-item.visited .chapter-label { opacity: 0.5; transform: translateX(0); }
+
+#slide-counter {
+  position: fixed;
+  top: 28px;
+  right: 36px;
+  font-family: 'Fira Code', monospace;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--text-muted);
+  z-index: 100;
+  letter-spacing: 0.05em;
+  opacity: 0.6;
+}
+
+.slide {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 60px 60px 60px 160px;
+}
+
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.slide-inner {
+  width: 100%;
+  max-width: 1100px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
+}
+
+h1 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; }
+h2 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; }
+
+.body-text { font-family: 'Crimson Pro', serif; font-size: 22px; font-weight: 300; line-height: 1.6; color: var(--text-muted); }
+.accent { color: var(--accent); }
+
+.slide-tag {
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  opacity: 0.5;
+}
+
+.h-line { width: 60px; height: 2px; background: var(--accent); margin: 20px 0; opacity: 0.5; }
+
+.zone-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  width: fit-content;
+}
+
+.zone-badge.z1 { background: var(--green-dim); color: var(--green); border: 1px solid rgba(107,158,91,0.25); }
+.zone-badge.z2 { background: var(--yellow-dim); color: var(--yellow); border: 1px solid rgba(187,164,74,0.25); }
+.zone-badge.z3 { background: var(--red-dim); color: var(--red); border: 1px solid rgba(196,93,62,0.25); }
+
+.examples-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+
+.example-tag {
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-family: 'Crimson Pro', serif;
+  font-size: 18px;
+  font-weight: 400;
+  border: 1px solid rgba(255,255,255,0.06);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.prompt-block {
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px;
+  padding: 36px 40px;
+  margin-top: 28px;
+  position: relative;
+  overflow: hidden;
+}
+
+.prompt-block::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+.prompt-block.yellow::before { background: linear-gradient(90deg, var(--yellow), transparent); }
+.prompt-block.red::before { background: linear-gradient(90deg, var(--red), transparent); }
+
+.prompt-label {
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  opacity: 0.6;
+}
+
+.prompt-text {
+  font-family: 'Fira Code', monospace;
+  font-size: 16.5px;
+  font-weight: 400;
+  line-height: 1.8;
+  color: var(--text);
+  opacity: 0.9;
+}
+
+.prompt-text .hl-yellow { color: var(--yellow); background: var(--yellow-dim); padding: 1px 5px; border-radius: 3px; }
+.prompt-text .hl-red { color: var(--red); background: var(--red-dim); padding: 1px 5px; border-radius: 3px; }
+
+/* Slide 1 */
+.equal-treatment { display: flex; gap: 80px; align-items: center; margin-top: 40px; }
+.task-card { flex: 1; padding: 32px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); background: var(--surface); }
+.task-card .task-label { font-family: 'Fira Code', monospace; font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 12px; }
+.task-card .task-name { font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 600; margin-bottom: 20px; }
+.review-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 6px; font-family: 'Fira Code', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+.review-badge.heavy { background: var(--red-dim); color: var(--red); border: 1px solid rgba(196,93,62,0.3); }
+.equals-sign { font-family: 'Bricolage Grotesque', sans-serif; font-size: 48px; font-weight: 200; color: var(--text-muted); opacity: 0.3; }
+.problem-question { margin-top: 48px; font-family: 'Crimson Pro', serif; font-size: 26px; font-weight: 300; font-style: italic; color: var(--accent); opacity: 0.9; }
+
+/* Slide 3 */
+.big-question { font-size: clamp(48px, 6vw, 80px); line-height: 1.05; max-width: 800px; }
+.big-question .highlight { color: var(--accent); }
+
+/* Slide 4 tiers */
+.tier-stack { display: flex; flex-direction: column; gap: 16px; margin-top: 36px; width: 100%; }
+.tier-bar { display: flex; align-items: center; padding: 24px 32px; border-radius: 10px; position: relative; overflow: hidden; }
+.tier-bar::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+.tier-number { font-family: 'Fira Code', monospace; font-size: 13px; font-weight: 500; letter-spacing: 0.1em; width: 100px; flex-shrink: 0; }
+.tier-who { font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 600; flex: 1; }
+.tier-action { font-family: 'Fira Code', monospace; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.7; }
+.tier-bar.t1 { background: var(--green-dim); }
+.tier-bar.t1::before { background: var(--green); }
+.tier-bar.t1 .tier-number, .tier-bar.t1 .tier-action { color: var(--green); }
+.tier-bar.t2 { background: var(--yellow-dim); }
+.tier-bar.t2::before { background: var(--yellow); }
+.tier-bar.t2 .tier-number, .tier-bar.t2 .tier-action { color: var(--yellow); }
+.tier-bar.t3 { background: var(--red-dim); }
+.tier-bar.t3::before { background: var(--red); }
+.tier-bar.t3 .tier-number, .tier-bar.t3 .tier-action { color: var(--red); }
+
+/* Checklist */
+.checklist { display: flex; flex-direction: column; gap: 14px; margin-top: 32px; max-width: 700px; }
+.check-item { display: flex; align-items: center; gap: 16px; padding: 18px 24px; border-radius: 8px; background: var(--surface); border: 1px solid rgba(255,255,255,0.04); }
+.check-box { width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; background: var(--green-dim); color: var(--green); border: 1px solid rgba(107,158,91,0.3); }
+.check-text { font-family: 'Crimson Pro', serif; font-size: 20px; font-weight: 400; color: var(--text); }
+.check-binary { margin-left: auto; font-family: 'Fira Code', monospace; font-size: 12px; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
+
+/* Litmus */
+.litmus-box { margin-top: 40px; padding: 32px 40px; border-radius: 12px; border: 1px solid rgba(107,158,91,0.2); background: var(--green-dim); }
+.litmus-question { font-family: 'Crimson Pro', serif; font-size: 28px; font-weight: 400; font-style: italic; color: var(--green); line-height: 1.4; }
+
+/* Slide 11 — Funnel gates with progress track */
+.ownership-funnel { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: 40px; width: 100%; max-width: 700px; position: relative; padding-left: 48px; }
+.ownership-funnel::before { content: ''; position: absolute; left: 18px; top: 40px; bottom: 16px; width: 1px; background: linear-gradient(180deg, var(--red) 0%, rgba(196,93,62,0.4) 80%, rgba(196,93,62,0.15) 100%); }
+.funnel-stage { display: flex; align-items: center; width: 100%; position: relative; }
+.funnel-stage::before { content: ''; position: absolute; left: -34px; top: 50%; transform: translateY(-50%); width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px rgba(196,93,62,0.5); z-index: 2; }
+.funnel-bar { height: 80px; border-radius: 8px; display: flex; align-items: center; justify-content: flex-start; padding-left: 32px; }
+.funnel-bar-inner { display: flex; align-items: center; gap: 20px; }
+.funnel-num { font-family: 'Bricolage Grotesque', sans-serif; font-size: 32px; font-weight: 800; opacity: 0.2; width: 50px; text-align: center; flex-shrink: 0; }
+.funnel-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; font-weight: 600; }
+.funnel-sub { font-family: 'Fira Code', monospace; font-size: 11px; letter-spacing: 0.06em; opacity: 0.6; margin-top: 3px; }
+.funnel-gap { height: 24px; position: relative; display: flex; align-items: center; }
+.funnel-gap::before { content: ''; position: absolute; left: -32px; width: 4px; height: 4px; border-left: 1px solid rgba(196,93,62,0.35); border-bottom: 1px solid rgba(196,93,62,0.35); transform: rotate(-45deg); }
+.funnel-ship { position: relative; font-family: 'Fira Code', monospace; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--red); opacity: 0.8; padding: 8px 20px; border: 1px solid rgba(196,93,62,0.3); border-radius: 6px; }
+.funnel-ship::before { content: ''; position: absolute; left: -34px; top: 50%; transform: translateY(-50%); width: 8px; height: 8px; border-radius: 50%; background: var(--red); opacity: 0.5; z-index: 2; }
+.funnel-ship::after { content: '▼'; position: absolute; left: -37px; top: -16px; font-size: 8px; color: var(--red); opacity: 0.3; }
+
+/* Slide 13 — Stacked bar chart showing zone shift */
+.stacked-chart { margin-top: 44px; }
+.stacked-track { display: flex; align-items: flex-end; justify-content: center; gap: 32px; height: 300px; position: relative; padding: 0 10px; }
+.stacked-col { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 290px; justify-content: flex-end; }
+.stacked-bar { width: 120px; height: 240px; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,0.04); }
+.sb-segment { display: flex; align-items: center; justify-content: center; font-family: 'Fira Code', monospace; font-size: 9px; letter-spacing: 0.04em; font-weight: 500; overflow: hidden; white-space: nowrap; min-height: 0; text-overflow: clip; padding: 2px 0; }
+.sb-z3 { background: rgba(196,93,62,0.25); color: var(--red); }
+.sb-z2 { background: rgba(187,164,74,0.2); color: var(--yellow); }
+.sb-z1 { background: rgba(107,158,91,0.2); color: var(--green); }
+.stacked-label { font-family: 'Fira Code', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); opacity: 0.5; margin-top: 4px; }
+.stacked-caption { font-family: 'Bricolage Grotesque', sans-serif; font-size: 15px; font-weight: 600; text-align: center; margin-top: 2px; color: var(--accent); }
+.stacked-arrow { font-size: 24px; color: var(--accent); opacity: 0.3; align-self: center; margin-bottom: 50px; }
+
+/* Slide 14 — Spectrum */
+.spectrum-visual { margin-top: 48px; }
+.spectrum-bar { display: flex; height: 100px; border-radius: 12px; overflow: hidden; }
+.spectrum-segment { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.spectrum-segment .spec-icon { font-size: 28px; margin-bottom: 6px; }
+.spectrum-segment .spec-label { font-family: 'Bricolage Grotesque', sans-serif; font-size: 16px; font-weight: 600; }
+.spectrum-labels { display: flex; margin-top: 16px; }
+.spectrum-end { font-family: 'Fira Code', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); opacity: 0.5; }
+.spectrum-detail-row { display: flex; gap: 0; margin-top: 28px; }
+.spec-detail { flex: 1; padding: 20px; text-align: center; }
+.spec-detail-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+.spec-detail-desc { font-family: 'Crimson Pro', serif; font-size: 17px; font-weight: 300; color: var(--text-muted); line-height: 1.4; }
+
+/* Recap */
+.recap-grid { display: flex; flex-direction: column; gap: 18px; margin-top: 36px; }
+.recap-row { display: flex; align-items: center; gap: 20px; padding: 20px 28px; border-radius: 10px; }
+.recap-row.r1 { background: var(--green-dim); }
+.recap-row.r2 { background: var(--yellow-dim); }
+.recap-row.r3 { background: var(--red-dim); }
+.recap-zone { font-family: 'Bricolage Grotesque', sans-serif; font-size: 18px; font-weight: 800; width: 80px; flex-shrink: 0; }
+.recap-row.r1 .recap-zone { color: var(--green); }
+.recap-row.r2 .recap-zone { color: var(--yellow); }
+.recap-row.r3 .recap-zone { color: var(--red); }
+.recap-divider { width: 1px; height: 32px; background: rgba(255,255,255,0.08); }
+.recap-who { font-family: 'Crimson Pro', serif; font-size: 20px; font-weight: 400; flex: 1; }
+.recap-action { font-family: 'Fira Code', monospace; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+.recap-row.r1 .recap-action { color: var(--green); }
+.recap-row.r2 .recap-action { color: var(--yellow); }
+.recap-row.r3 .recap-action { color: var(--red); }
+.recap-note { margin-top: 36px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.06); font-family: 'Crimson Pro', serif; font-size: 20px; font-weight: 300; font-style: italic; color: var(--accent); opacity: 0.8; }
+
+/* No element-level animations — slide-level opacity handles transitions */
+
+/* Background texture */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: radial-gradient(ellipse at 70% 20%, rgba(200,135,62,0.03) 0%, transparent 60%),
+              radial-gradient(ellipse at 20% 80%, rgba(200,135,62,0.02) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  opacity: 0.025;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+.slide { z-index: 1; }
+#chapter-nav, #slide-counter { z-index: 100; position: fixed; }
+</style>
+</head>
+<body>
+
+<nav id="chapter-nav"></nav>
+<div id="slide-counter"></div>
+
+<!-- ═══ SLIDE 1: Equal Treatment ═══ -->
+<div class="slide" data-chapter="The Problem">
+  <div class="slide-inner">
+    <div class="slide-tag">The core problem</div>
+    <h2  style="font-size: 42px; max-width: 700px;">You treat every output<br>with the <span class="accent">same scrutiny</span></h2>
+    <div class="equal-treatment">
+      <div class="task-card">
+        <div class="task-label">Low stakes</div>
+        <div class="task-name">Brainstorm ideas</div>
+        <div class="review-badge heavy">⚠ Full Review</div>
+      </div>
+      <div class="equals-sign">=</div>
+      <div class="task-card">
+        <div class="task-label">High stakes</div>
+        <div class="task-name">Client proposal</div>
+        <div class="review-badge heavy">⚠ Full Review</div>
+      </div>
+    </div>
+    <div class="problem-question">Same review. Completely different risk.</div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 2: Automation Bias ═══ -->
+<div class="slide" data-chapter="The Problem">
+  <div class="slide-inner">
+    <div class="slide-tag">The hidden cost</div>
+    <h2  style="font-size: 42px;">Automation Bias</h2>
+    <div  style="margin-top: 24px;">
+      <svg viewBox="0 0 800 340" xmlns="http://www.w3.org/2000/svg" style="max-width: 800px; width: 100%;">
+        <line x1="80" y1="250" x2="740" y2="250" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <line x1="80" y1="40" x2="80" y2="250" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <text x="410" y="290" text-anchor="middle" fill="#8A8690" style="font-family: 'Fira Code', monospace; font-size: 11px; letter-spacing: 0.08em;">TASKS REVIEWED</text>
+        <text x="28" y="148" text-anchor="middle" transform="rotate(-90, 28, 148)" fill="#8A8690" style="font-family: 'Fira Code', monospace; font-size: 11px; letter-spacing: 0.08em;">ATTENTION</text>
+        <text x="68" y="55" text-anchor="end" fill="#8A8690" style="font-family: 'Fira Code', monospace; font-size: 10px;">HIGH</text>
+        <text x="68" y="248" text-anchor="end" fill="#8A8690" style="font-family: 'Fira Code', monospace; font-size: 10px;">LOW</text>
+        <path d="M 100,65 C 180,65 240,80 340,120 S 480,185 560,215 S 660,240 720,242" fill="none" stroke="#C8873E" stroke-width="2.5" stroke-linecap="round" opacity="0.9"/>
+        <!-- Callout ABOVE curve, dashed connector down to dot -->
+        <rect x="470" y="42" width="230" height="56" rx="8" fill="rgba(196,93,62,0.15)" stroke="rgba(196,93,62,0.3)" stroke-width="1"/>
+        <text x="585" y="66" text-anchor="middle" fill="#C45D3E" style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 13px; font-weight: 600;">THE MISTAKE YOU MISS</text>
+        <text x="585" y="86" text-anchor="middle" fill="#C45D3E" style="font-family: 'Fira Code', monospace; font-size: 10px; opacity: 0.7;">SKIMMING, NOT READING</text>
+        <line x1="585" y1="98" x2="620" y2="218" stroke="rgba(196,93,62,0.35)" stroke-width="1" stroke-dasharray="4,3"/>
+        <circle cx="620" cy="228" r="6" fill="#C45D3E" opacity="0.9"/>
+        <circle cx="620" cy="228" r="12" fill="none" stroke="rgba(196,93,62,0.3)" stroke-width="1"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 3: The Sorting Question ═══ -->
+<div class="slide" data-chapter="The Sorting Question">
+  <div class="slide-inner" style="justify-content: center;">
+    <div class="slide-tag">One question to sort every output</div>
+    <h1 class="big-question">If this is wrong,<br><span class="highlight">who pays?</span></h1>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 4: Three Tiers ═══ -->
+<div class="slide" data-chapter="The Sorting Question">
+  <div class="slide-inner">
+    <h2  style="font-size: 36px;">Three answers. Three zones.</h2>
+    <div class="h-line"></div>
+    <div class="tier-stack">
+      <div class="tier-bar t1">
+        <div class="tier-number">ZONE 1</div>
+        <div class="tier-who">Nobody</div>
+        <div class="tier-action">Let it run →</div>
+      </div>
+      <div class="tier-bar t2">
+        <div class="tier-number">ZONE 2</div>
+        <div class="tier-who">Internal</div>
+        <div class="tier-action">Spot check →</div>
+      </div>
+      <div class="tier-bar t3">
+        <div class="tier-number">ZONE 3</div>
+        <div class="tier-who">Client · Reputation · Wallet</div>
+        <div class="tier-action">Full ownership →</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 5: Zone 1 ═══ -->
+<div class="slide" data-chapter="Zone 1 — Let It Run">
+  <div class="slide-inner">
+    <div class="zone-badge z1">Zone 1</div>
+    <h2  style="font-size: 42px;">Let It Run</h2>
+    <p class="body-text" style="margin-top: 4px;">Cost of being wrong is close to zero. Don't review it.</p>
+    <div class="examples-grid">
+      <div class="example-tag">Brainstorming</div>
+      <div class="example-tag">Organizing files</div>
+      <div class="example-tag">Personal summaries</div>
+      <div class="example-tag">Rough research</div>
+      <div class="example-tag">Draft notes</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 6: Zone 1 Litmus ═══ -->
+<div class="slide" data-chapter="Zone 1 — Let It Run">
+  <div class="slide-inner">
+    <div class="zone-badge z1">Zone 1 — The Test</div>
+    <h2  style="font-size: 36px;">One question to confirm</h2>
+    <div class="litmus-box">
+      <div class="litmus-question">"Would I proofread this if I wrote it myself?"</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 7: Zone 2 ═══ -->
+<div class="slide" data-chapter="Zone 2 — Spot Check">
+  <div class="slide-inner">
+    <div class="zone-badge z2">Zone 2</div>
+    <h2  style="font-size: 42px;">Spot Check</h2>
+    <div class="examples-grid" style="margin-top: 24px;">
+      <div class="example-tag">Team emails</div>
+      <div class="example-tag">Internal analysis</div>
+      <div class="example-tag">Process docs</div>
+      <div class="example-tag">Draft reports</div>
+      <div class="example-tag">Internal decks</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 8: Zone 2 Checklist ═══ -->
+<div class="slide" data-chapter="Zone 2 — Spot Check">
+  <div class="slide-inner">
+    <div class="zone-badge z2">Zone 2 — The Method</div>
+    <h2  style="font-size: 34px;">Binary audit — not a judgment call</h2>
+    <div class="checklist">
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">Are the numbers accurate?</div>
+        <div class="check-binary">Yes / No</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">Does the recommendation match what we discussed?</div>
+        <div class="check-binary">Yes / No</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">Is anything confidential included that shouldn't be?</div>
+        <div class="check-binary">Yes / No</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 9: Zone 2 Self-Check Prompt ═══ -->
+<div class="slide" data-chapter="Zone 2 — Spot Check">
+  <div class="slide-inner">
+    <div class="zone-badge z2">Zone 2 — Advanced</div>
+    <h2  style="font-size: 32px;">Let AI check itself first</h2>
+    <div class="prompt-block yellow">
+      <div class="prompt-label">Add to end of your prompt</div>
+      <div class="prompt-text">Before you deliver the final output, <span class="hl-yellow">check it against these criteria</span>. If anything fails, <span class="hl-yellow">revise it and check again</span>.<br><br>1. [Your yes-or-no check]<br>2. [Your yes-or-no check]<br>3. [Your yes-or-no check]</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 10: Zone 3 ═══ -->
+<div class="slide" data-chapter="Zone 3 — Full Ownership">
+  <div class="slide-inner">
+    <div class="zone-badge z3">Zone 3</div>
+    <h2  style="font-size: 42px;">Full Ownership</h2>
+    <p class="body-text" style="margin-top: 4px; max-width: 560px;">Goes outside your walls. Costs money, trust, or credibility.</p>
+    <div class="examples-grid">
+      <div class="example-tag">Client deliverables</div>
+      <div class="example-tag">Published content</div>
+      <div class="example-tag">Legal &amp; financial docs</div>
+      <div class="example-tag">Sales proposals</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 11: Zone 3 Funnel Gates ═══ -->
+<div class="slide" data-chapter="Zone 3 — Full Ownership">
+  <div class="slide-inner">
+    <div class="zone-badge z3">Zone 3 — The Process</div>
+    <h2  style="font-size: 32px;">Three gates before it ships</h2>
+    <div class="ownership-funnel">
+      <div class="funnel-stage">
+        <div class="funnel-bar" style="width: 100%; background: linear-gradient(90deg, rgba(196,93,62,0.18), rgba(196,93,62,0.06) 85%, transparent); border: 1px solid rgba(196,93,62,0.2);">
+          <div class="funnel-bar-inner">
+            <div class="funnel-num" style="color: var(--red);">01</div>
+            <div>
+              <div class="funnel-title" style="color: var(--red);">Ground the AI</div>
+              <div class="funnel-sub" style="color: var(--red);">Constrain AI to your documents only</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="funnel-gap"></div>
+      <div class="funnel-stage">
+        <div class="funnel-bar" style="width: 100%; background: linear-gradient(90deg, rgba(196,93,62,0.22), rgba(196,93,62,0.08) 70%, transparent); border: 1px solid rgba(196,93,62,0.25);">
+          <div class="funnel-bar-inner">
+            <div class="funnel-num" style="color: var(--red);">02</div>
+            <div>
+              <div class="funnel-title" style="color: var(--red);">Load the context</div>
+              <div class="funnel-sub" style="color: var(--red);">Tone · politics · preferences · history</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="funnel-gap"></div>
+      <div class="funnel-stage">
+        <div class="funnel-bar" style="width: 100%; background: linear-gradient(90deg, rgba(196,93,62,0.28), rgba(196,93,62,0.12) 55%, transparent); border: 1px solid rgba(196,93,62,0.35);">
+          <div class="funnel-bar-inner">
+            <div class="funnel-num" style="color: var(--red);">03</div>
+            <div>
+              <div class="funnel-title" style="color: var(--red);">Put your stamp</div>
+              <div class="funnel-sub" style="color: var(--red);">Would you be proud to send this?</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="funnel-gap"></div>
+      <div class="funnel-ship">Ships ✓</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 12: Zone 3 Prompt ═══ -->
+<div class="slide" data-chapter="Zone 3 — Full Ownership">
+  <div class="slide-inner">
+    <div class="zone-badge z3">Zone 3 — Guard the Source</div>
+    <h2  style="font-size: 30px;">One line that cuts hallucination dramatically</h2>
+    <div class="prompt-block red">
+      <div class="prompt-label">Add to your prompt</div>
+      <div class="prompt-text">Base your output <span class="hl-red">solely on the source documents I've provided</span>. If the source documents <span class="hl-red">don't contain enough information</span> to answer something, <span class="hl-red">say so instead of filling the gap</span>.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SLIDE 13: Direction of Travel ═══ -->
+<div class="slide" data-chapter="Direction of Travel">
+  <div class="slide-inner">
+    <div class="slide-tag">Zones aren't permanent</div>
+    <h2  style="font-size: 38px;">Three forces shift your zones</h2>
+    <div class="stacked-chart">
+      <div class="stacked-track">
+        <!-- Day 1 -->
+        <div class="stacked-col">
+          <div class="stacked-bar">
+            <div class="sb-segment sb-z3" style="flex: 6;">ZONE 3</div>
+            <div class="sb-segment sb-z2" style="flex: 3;">ZONE 2</div>
+            <div class="sb-segment sb-z1" style="flex: 1;">ZONE 1</div>
+          </div>
+          <div class="stacked-label">Day 1</div>
+          <div class="stacked-caption" style="visibility: hidden;">placeholder</div>
+        </div>
+        <div class="stacked-arrow">→</div>
+        <!-- Trust builds -->
+        <div class="stacked-col">
+          <div class="stacked-bar">
+            <div class="sb-segment sb-z3" style="flex: 4;">ZONE 3</div>
+            <div class="sb-segment sb-z2" style="flex: 4;">ZONE 2</div>
+            <div class="sb-segment sb-z1" style="flex: 2;">ZONE 1</div>
+          </div>
+          <div class="stacked-label">Months</div>
+          <div class="stacked-caption">Trust builds</div>
+        </div>
+        <div class="stacked-arrow">→</div>
+        <!-- Skill grows -->
+        <div class="stacked-col">
+          <div class="stacked-bar">
+            <div class="sb-segment sb-z3" style="flex: 2;">ZONE 3</div>
+            <div class="sb-segment sb-z2" style="flex: 4;">ZONE 2</div>
+            <div class="sb-segment sb-z1" style="flex: 4;">ZONE 1</div>
+          </div>
+          <div class="stacked-label">+ Skill</div>
+          <div class="stacked-caption">Skill grows</div>
+        </div>
+        <div class="stacked-arrow">→</div>
+        <!-- AI improves -->
+        <div class="stacked-col">
+          <div class="stacked-bar">
+            <div class="sb-segment sb-z3" style="flex: 1;">ZONE 3</div>
+            <div class="sb-segment sb-z2" style="flex: 3;">ZONE 2</div>
+            <div class="sb-segment sb-z1" style="flex: 6;">ZONE 1</div>
+          </div>
+          <div class="stacked-label">+ AI</div>
+          <div class="stacked-caption">AI improves</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ SLIDE 15: Recap ═══ -->
+<div class="slide" data-chapter="Recap">
+  <div class="slide-inner">
+    <h2  style="font-size: 38px;">One question. Three zones.</h2>
+    <div class="h-line" style="background: var(--text-muted);"></div>
+    <div class="recap-grid">
+      <div class="recap-row r1">
+        <div class="recap-zone">Zone 1</div>
+        <div class="recap-divider"></div>
+        <div class="recap-who">Nobody pays</div>
+        <div class="recap-action">Let it run</div>
+      </div>
+      <div class="recap-row r2">
+        <div class="recap-zone">Zone 2</div>
+        <div class="recap-divider"></div>
+        <div class="recap-who">Internal pays</div>
+        <div class="recap-action">Spot check</div>
+      </div>
+      <div class="recap-row r3">
+        <div class="recap-zone">Zone 3</div>
+        <div class="recap-divider"></div>
+        <div class="recap-who">Client · Rep · Wallet</div>
+        <div class="recap-action">Full ownership</div>
+      </div>
+    </div>
+    <div class="recap-note">Stop reviewing everything. Start reviewing the right things.</div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var slides = Array.from(document.querySelectorAll('.slide'));
+  var totalSlides = slides.length;
+  var counter = document.getElementById('slide-counter');
+  var nav = document.getElementById('chapter-nav');
+  var current = 0;
+
+  var chapters = [];
+  var chapterSlideMap = {};
+  slides.forEach(function(slide, i) {
+    var ch = slide.getAttribute('data-chapter');
+    if (ch && !chapterSlideMap.hasOwnProperty(ch)) {
+      chapterSlideMap[ch] = i;
+      chapters.push(ch);
+    }
+  });
+
+  chapters.forEach(function(ch) {
+    var item = document.createElement('div');
+    item.className = 'chapter-item';
+    item.innerHTML = '<div class="chapter-dot"></div><div class="chapter-label">' + ch + '</div>';
+    item.addEventListener('click', function() { goTo(chapterSlideMap[ch]); });
+    nav.appendChild(item);
+  });
+
+  var navItems = Array.from(nav.querySelectorAll('.chapter-item'));
+
+  function getChapterForSlide(index) {
+    var ch = slides[index].getAttribute('data-chapter');
+    return chapters.indexOf(ch);
+  }
+
+  function updateNav() {
+    var ci = getChapterForSlide(current);
+    navItems.forEach(function(item, i) {
+      item.classList.remove('active', 'visited');
+      if (i === ci) item.classList.add('active');
+      else if (i < ci) item.classList.add('visited');
+    });
+  }
+
+  function goTo(index) {
+    if (index < 0 || index >= totalSlides) return;
+    slides[current].classList.remove('active');
+    current = index;
+    slides[current].classList.add('active');
+    counter.textContent = (current + 1) + ' / ' + totalSlides;
+    updateNav();
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); goTo(current + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); goTo(current - 1); }
+  });
+
+  goTo(0);
+})();
+</script>
+</body>
+</html>
